@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="口袋吉他">
+<meta name="theme-color" content="#0e1013">
+<title>口袋吉他</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clean phone instrument app, dark stage, one accent light
+   IDEA: a full-screen app — no device housing, no panels, no speaker
+   PICTURE: joystick and tone dial floating on the dark ground, six glowing strings below
+   COLOUR and TYPE: near-black ground, light ink, accent follows the tone; Chakra Petch + Noto Sans TC
+   LAYOUT: one phone-height column — top bar, controls, chord info, strike pads, strings fill the rest */
+:root{color-scheme:dark;--bg:#0e1013;--ink:#e6e9ec;--dim:#8a929b;--line:#2a2f36;--acc:#ffb347}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.dev{max-width:520px;margin:0 auto;min-height:100dvh;padding:max(10px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.shell{flex:1;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.brand{font:700 18px/1 "Noto Sans TC",sans-serif;margin-right:auto}
+.keys{display:flex;gap:3px}
+.chip,#latch{height:32px;border-radius:16px;border:1px solid var(--line);background:transparent;color:var(--dim);font:700 14px "Chakra Petch","Noto Sans TC",sans-serif}
+.chip{min-width:32px;padding:0 4px}#latch{padding:0 12px;font-size:13px}
+.chip.on,#latch.on{border-color:var(--acc);color:var(--acc)}
+.ctrl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.panel{display:grid;place-items:center;position:relative;padding:6px 0 18px}
+.ctrl .panel:last-child{justify-items:end;padding-right:0;margin-right:-4px}
+.ctrl .panel:first-child{padding-inline:8px}
+.dg{display:grid;place-items:center;align-self:start;padding-top:4px}
+@media(min-width:700px){#diag{width:min(100%,150px)}}
+.cap-l{position:absolute;bottom:0;font-size:11px;white-space:nowrap;color:var(--dim)}
+.knob{width:clamp(46px,13vw,60px);aspect-ratio:1;border-radius:50%;background:#1b1f24;border:2px solid var(--line);position:relative;touch-action:none;cursor:grab;transition:transform .18s}
+.knob i{position:absolute;left:50%;top:8%;width:4px;height:26%;margin-left:-2px;border-radius:2px;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.knobring{position:absolute;inset:-7px;border-radius:50%;border:2px dotted var(--line);pointer-events:none}
+.joy{width:clamp(112px,33vw,145px);aspect-ratio:1;border-radius:50%;position:relative;touch-action:none;border:2px solid var(--line)}
+.ring{position:absolute;inset:22%;border-radius:50%;border:3px solid var(--line);transition:box-shadow .15s,border-color .15s}
+.joy.act .ring{border-color:var(--acc);box-shadow:0 0 16px var(--acc)}
+.lbl{position:absolute;transform:translate(-50%,-50%);font:700 11px/1 "Chakra Petch",sans-serif;color:var(--dim);pointer-events:none;white-space:nowrap}
+.lbl.on{color:#111;background:var(--acc);padding:3px 6px;border-radius:6px}
+.stick{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;margin:-18% 0 0 -18%;border-radius:50%;background:#2a3038;display:grid;place-items:center;font:700 14px "Chakra Petch",sans-serif;color:var(--ink);pointer-events:none;transition:transform .12s ease-out}
+.joy.act .stick{background:var(--acc);color:#111}
+.joy.drag .stick{transition:none}
+.mid{display:flex;flex-direction:column;gap:10px}
+.screen{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:0 10px;color:var(--ink)}
+.screen small{font:500 13px/1.3 "Chakra Petch","Noto Sans TC",sans-serif;color:var(--dim)}
+#sTone{color:var(--acc)}
+#sChord{font:700 clamp(36px,11vw,48px)/1 "Chakra Petch",sans-serif;align-self:center;color:var(--acc)}
+#diag{width:min(100%,104px);height:auto;aspect-ratio:64/72;color:var(--ink)}
+.grill{display:none}
+.pads{display:grid;grid-template-columns:.85fr 1.1fr .85fr .7fr .85fr;gap:5px}.pad{font-size:13px}.pad.sl.on{background:#c79bff;border-color:#c79bff;color:#111;box-shadow:0 0 14px #c79bff}.pad.hm.on{background:#9ad8ff;border-color:#9ad8ff;color:#111;box-shadow:0 0 14px #9ad8ff}.pad.hp{color:#9ad8ff;font-family:'Chakra Petch','Noto Sans TC',sans-serif}
+.str.harm::before{background:linear-gradient(90deg,#5d8fb0,#dff3ff,#5d8fb0)}.str.harm.hit::before{background:#9ad8ff;box-shadow:0 0 12px #9ad8ff}
+.pad{height:52px;border:1px solid var(--line);border-radius:14px;background:#171a1f;font-size:14px;font-weight:700;color:var(--ink);touch-action:none}
+.pad.hit{border-color:var(--acc);background:var(--acc);color:#111}
+.strings{border-radius:14px;background-image:var(--inlay,none),var(--frets,none),var(--fb,none);background-size:100% 244px,100% 61px,100% 100%;background-position:0 30px,0 0,0 0;flex:1;min-height:250px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));touch-action:none;position:relative}
+.str{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 0}
+.str::before{translate:var(--bx,0) 0;content:"";position:absolute;top:28px;bottom:24px;left:50%;width:var(--w);margin-left:calc(var(--w)/-2);background:var(--sg,linear-gradient(90deg,#7d848c,#d9dde1,#7d848c));border-radius:2px}
+.str.off::before{opacity:.25}
+.str.hit::before{animation:vib .35s linear;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+@keyframes vib{0%,100%{transform:translateX(0)}10%{transform:translateX(3px)}20%{transform:translateX(-3px)}35%{transform:translateX(2px)}50%{transform:translateX(-2px)}70%{transform:translateX(1px)}85%{transform:translateX(-1px)}}
+.note{position:relative;font:700 16px "Chakra Petch",sans-serif;color:var(--sink,var(--ink))}
+.str.off .note{color:#ff6b6b}
+.num{position:relative;font:500 12px "Noto Sans TC",sans-serif;color:var(--sdim,var(--dim))}
+.hint{margin:0;font-size:12px;text-align:center;color:var(--dim);text-wrap:balance}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:#000b;z-index:9}
+#start .st-in{display:flex;flex-direction:column;align-items:center;gap:12px}#start b{font-size:24px;color:var(--ink);margin-bottom:6px}
+#start button{border:0;border-radius:28px;padding:16px 28px;min-width:220px;background:var(--acc);color:#111;font-size:18px;font-weight:700}
+#start button.ghost{background:#16191d;border:1px solid var(--line);color:var(--ink);font-size:16px}#start button[hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#22262c;color:var(--ink);border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;z-index:10;max-width:90vw;text-align:center}
+#toast[hidden]{display:none}
+@media(min-width:700px){.top #fs{width:auto!important;padding:0 12px!important;font-size:14px!important;white-space:nowrap}.top #fs::after{content:" 全螢幕"}}
+.fxbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:5px}
+.fx{height:40px;border:1px solid var(--line);border-radius:10px;background:#15181c;color:var(--dim);font:700 13px "Chakra Petch","Noto Sans TC",sans-serif;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 2px}
+.fx::before{content:"";width:6px;height:6px;border-radius:50%;background:#3a4048;flex:none}
+.fx.on{color:var(--ink);border-color:#ff5a5a66}.fx.on::before{background:#ff4747;box-shadow:0 0 8px #ff4747}
+.fxset{height:40px;padding:0 10px;border:1px solid var(--acc);border-radius:10px;background:transparent;color:var(--acc);font-size:13px;font-weight:700}
+.wahped{height:46px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(90deg,#1a1d22,#3a2a12);position:relative;touch-action:none;display:grid;place-items:center;font-size:12px;color:var(--dim)}
+.wahped[hidden]{display:none}
+.wahped i{position:absolute;top:6px;bottom:6px;width:10px;margin-left:-5px;border-radius:5px;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+.sheet{position:fixed;inset:0;background:#000a;z-index:8;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sh-in{width:min(520px,100%);max-height:78dvh;overflow-y:auto;background:#16191d;border-radius:20px 20px 0 0;padding:14px 16px max(18px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sh-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:18px}
+#shx,#scx,#skx{height:38px;padding:0 16px;border-radius:19px;border:0;background:var(--acc);color:#111;font-weight:700}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.presets button{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px}
+.fxi{border-top:1px solid var(--line);padding:10px 0}
+.fxh{display:flex;align-items:center;justify-content:space-between;font-weight:700}
+.sw{width:52px;height:30px;border-radius:15px;border:0;background:#333a42;position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#cfd4d9;transition:left .15s}
+.sw.on{background:#ff4747}.sw.on::after{left:25px;background:#fff}
+.row{display:grid;grid-template-columns:4em minmax(0,1fr) 3em;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin-top:6px}
+.row output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:30px;accent-color:var(--acc)}
+.seg{display:flex;gap:4px;margin-top:8px}.seg button{flex:1;height:34px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:13px}
+.seg button.on{border-color:var(--acc);color:var(--acc)}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.skin{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;border:1px solid var(--line);background:#111317;color:var(--ink);font-size:14px;font-weight:700;text-align:left}
+.skin.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.sk-prev{height:84px;border-radius:10px;position:relative;background-color:#0e1013;background-image:var(--inlay,none),var(--frets,none),var(--fb,none);background-size:100% 84px,100% 21px,100% 100%;background-position:0 0,0 0,0 0}
+.sk-prev::before{content:"";position:absolute;inset:0 8%;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 2px),var(--sgc,#cfd4d9) calc(20% - 2px) 20%);opacity:.9}
+#skinBtn{height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:700}
+[data-skin=rose]{--fb:linear-gradient(90deg,#33190f,#5a3122 30%,#4a281b 70%,#2e160d);--frets:linear-gradient(to bottom,transparent calc(100% - 3px),#cfc7b8 0);--inlay:radial-gradient(circle,#f2ece0 0 6px,transparent 7px);--sg:linear-gradient(90deg,#8a6a3a,#f0d39a,#8a6a3a);--sgc:#e7c27e;--sink:#f6ead4;--sdim:#d3c0a0}
+[data-skin=maple]{--fb:linear-gradient(90deg,#cfa96f,#f1d7a4 40%,#e6c48c 70%,#c99f62);--frets:linear-gradient(to bottom,transparent calc(100% - 3px),#8d8478 0);--inlay:radial-gradient(circle,#1b1b1b 0 6px,transparent 7px);--sg:linear-gradient(90deg,#6c737b,#ffffff,#6c737b);--sgc:#5c6168;--sink:#2b1d0e;--sdim:#5e4a2c}
+[data-skin=ebony]{--bg:#050506;--fb:linear-gradient(90deg,#060607,#1c1c20 50%,#060607);--frets:linear-gradient(to bottom,transparent calc(100% - 3px),#aeb4ba 0);--inlay:radial-gradient(circle,#e9eef2 0 6px,transparent 7px);--sg:linear-gradient(90deg,#8d939a,#ffffff,#8d939a);--sgc:#e9eef2}
+[data-skin=sunburst]{--bg:#140806;--fb:radial-gradient(ellipse at 50% 42%,#f6b23c 0%,#d45a12 36%,#5a1406 70%,#120302 100%);--sg:linear-gradient(90deg,#9aa0a6,#ffffff,#9aa0a6);--sgc:#fff;--sink:#fff;--sdim:#ffe0b8}
+[data-skin=neon]{--bg:#07020f;--fb:linear-gradient(180deg,#160b33,#05010f);--frets:linear-gradient(to bottom,transparent calc(100% - 2px),#ff2fd188 0);--inlay:radial-gradient(circle,#31f2ff 0 5px,transparent 7px);--sg:linear-gradient(90deg,#1aa8ff,#bff9ff,#1aa8ff);--sgc:#31f2ff;--sink:#bff9ff;--sdim:#c79bff}
+[data-skin=pastel]{--fb:linear-gradient(90deg,#ffd6e7,#fff0f6 45%,#d9f4ff);--frets:linear-gradient(to bottom,transparent calc(100% - 3px),#c9a6ff 0);--inlay:radial-gradient(circle,#ff9cc4 0 6px,transparent 7px);--sg:linear-gradient(90deg,#a47cff,#ffffff,#a47cff);--sgc:#a47cff;--sink:#5b3a7a;--sdim:#8a6aa8}
+.kline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#scoreBtn{height:32px;padding:0 12px;border-radius:16px;border:1px solid #7dff9a;background:transparent;color:#7dff9a;font-size:13px;font-weight:700}
+.guide{border:1px solid #2f5a3a;border-radius:14px;padding:8px 10px;background:#111a14;display:flex;flex-direction:column;gap:6px}
+.guide[hidden]{display:none}
+.g-hd{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:13px}
+.g-hd b{margin-right:auto;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:7em}.g-hd span{color:var(--dim);font-variant-numeric:tabular-nums}
+.g-hd button{height:34px;min-width:34px;padding:0 8px;border-radius:9px;border:1px solid var(--line);background:#171a1f;color:var(--ink);font-size:13px}
+.g-hd #gClose{border-color:#5a3434;color:#ff9b9b}
+.g-hd button.on{border-color:#7dff9a;color:#7dff9a}
+.g-lyr{display:flex;flex-wrap:wrap;gap:2px 4px;font-size:17px;line-height:1.2}
+.sg{display:inline-flex;flex-direction:column}.sg i{font:700 13px "Chakra Petch",sans-serif;font-style:normal;color:var(--dim);min-height:15px}
+.sg.done{opacity:.45}.sg.cur i{color:#111;background:#7dff9a;border-radius:4px;padding:0 4px;align-self:flex-start}.sg.cur{color:#7dff9a}
+.g-ins{font-size:14px;color:var(--ink);display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.g-ins b{color:#7dff9a;font-family:"Chakra Petch",sans-serif;font-size:17px}
+.tok{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:6px;border:1px solid var(--line);font:700 13px "Chakra Petch",sans-serif;margin-right:2px;color:var(--dim)}
+.tok.now{background:#7dff9a;color:#111;border-color:#7dff9a}.tok.ok{color:#7dff9a;border-color:#2f5a3a}
+.gmsg{color:#ffcf6b}.gmsg.bad{color:#ff7b7b}
+.lbl.tgt{color:#7dff9a;outline:2px solid #7dff9a;padding:3px 5px;border-radius:6px;animation:pulse 1s infinite}
+.stick.tgt{box-shadow:0 0 0 3px #7dff9a,0 0 16px #7dff9a}
+@keyframes pulse{50%{outline-color:transparent}}
+.str.next::before{background:#7dff9a!important;box-shadow:0 0 14px #7dff9a}.str.next .num{color:#111;background:#7dff9a;border-radius:6px;padding:0 4px}
+.str.nextall::before{box-shadow:0 0 10px #7dff9a88}
+body.guiding .strings{min-height:190px}
+.sc-help{font-size:13px;color:var(--dim);margin:0 0 8px}.sc-help code{color:var(--ink);background:#22262c;padding:1px 4px;border-radius:4px}
+#scText{width:100%;border-radius:12px;border:1px solid var(--line);background:#0e1013;color:var(--ink);font:16px/1.5 "Noto Sans TC",monospace;padding:10px;resize:vertical;user-select:text;-webkit-user-select:text}
+.songs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.songs span{width:100%;font-size:13px;color:var(--dim)}.songs button{height:38px;padding:0 14px;border-radius:19px;border:1px solid #2f5a3a;background:#111a14;color:#7dff9a;font-size:14px}
+.sc-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.sc-row button,.filebtn{height:38px;padding:0 12px;border-radius:19px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px;display:inline-flex;align-items:center;cursor:pointer}
+.sc-go{width:100%;height:48px;border:0;border-radius:24px;background:#7dff9a;color:#111;font-size:16px;font-weight:700;margin-top:8px}
+.sc-err{color:#ff7b7b;font-size:13px;margin:4px 0 0;min-height:1em}
+.top #fs{width:32px;height:32px;border-radius:16px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:16px;line-height:1;padding:0}
+.top #fs.on{border-color:var(--acc);color:var(--acc)}.top #fs[hidden]{display:none}
+.tabv{display:flex;overflow:hidden;font:700 13px "Chakra Petch",monospace;padding:2px 0}
+.tcol{display:grid;grid-template-rows:repeat(6,18px);width:30px;flex:none;border-radius:6px}
+.tcol span{display:grid;place-items:center;background:linear-gradient(#3a4048,#3a4048) center/100% 1px no-repeat}
+.tcol b{background:#111a14;padding:0 3px;color:var(--ink);line-height:16px;border-radius:4px}
+.tcol.tl{width:16px}.tcol.tl span{background:none;color:var(--dim);font-size:11px}
+.tcol.cur{background:#7dff9a1f;outline:1px solid #7dff9a}.tcol.cur b{color:#7dff9a;background:#13241a}.tcol.cur b.ok{color:#111;background:#7dff9a}
+.tcol.done{opacity:.4}
+@media(min-width:700px){.tcol{width:40px;grid-template-rows:repeat(6,22px)}.tcol b{font-size:15px}}
+@media(min-width:700px){
+ .dev{max-width:1100px;padding-inline:20px}
+ .joy{width:180px}.knob{width:76px}
+ .strings{min-height:420px}.note{font-size:20px}.num{font-size:14px}
+ .pad{height:60px;font-size:15px}.fx{height:46px;font-size:15px}
+ #sChord{font-size:56px}
+}
+@media(min-width:900px) and (orientation:landscape){
+ .dev{height:100dvh;min-height:0}
+ .shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto auto auto 1fr;column-gap:24px;row-gap:12px;min-height:0}
+ .shell>*{grid-column:1}
+ .strings{grid-column:2;grid-row:1/-1;min-height:0}
+ .joy{width:170px}
+}
+@media(max-width:375px){.brand{font-size:15px}.chip{min-width:28px;height:30px;padding:0 2px}.keys{gap:2px}#latch{padding:0 8px;height:30px}.top #fs{width:30px;height:30px}.top{gap:4px}}
+@media(prefers-reduced-motion:reduce){.str.hit::before{animation:none}.knob,.stick{transition:none}}
+</style>
+</head>
+<body>
+<div class="dev">
+  <div class="shell">
+    <div class="top">
+      <div class="brand">口袋吉他</div>
+      <div class="keys" id="keys" aria-label="調性"></div>
+      <button id="latch" aria-pressed="false">鎖定</button>
+      <button id="fs" aria-label="全螢幕" title="全螢幕">⛶</button>
+    </div>
+    <div class="ctrl">
+      <div class="panel"><div class="knob" id="knob" role="button" aria-label="切換音色" tabindex="0"><span class="knobring"></span><i></i></div><span class="cap-l">音色旋鈕</span></div>
+      <div class="dg"><svg id="diag" viewBox="0 0 64 72"></svg></div>
+      <div class="panel"><div class="joy" id="joy" aria-label="和弦搖桿"><div class="ring"></div><div id="lbls"></div><div class="stick" id="stick"></div></div></div>
+    </div>
+    <div class="mid">
+      <div class="screen"><small id="sTone"></small><b id="sChord">C</b><div class="kline"><small id="sKey"></small><button id="scoreBtn">樂譜指導</button><button id="skinBtn">造型</button></div></div>
+      <div class="pads"><button class="pad" id="padA">拍板</button><button class="pad" id="padB">悶音擊弦</button><button class="pad hm" id="harm" aria-pressed="false">泛音</button><button class="pad hp" id="hpos" aria-label="泛音品位">12品</button><button class="pad sl" id="slide" aria-pressed="false">滑音</button></div>
+      <div class="fxbar" id="fxbar"></div>
+      <div class="wahped" id="wahped" hidden><span>Wah 踏板 · 左右滑動</span><i id="wahdot"></i></div>
+    </div>
+    <div class="guide" id="guide" hidden>
+      <div class="g-hd"><b id="gTitle"></b><span id="gStep"></span><button id="gPrev" aria-label="上一個">◀</button><button id="gNext" aria-label="下一個">▶</button><button id="gDemo">示範</button><button id="gAuto" aria-pressed="false" aria-label="自動換和弦">自動換</button><button id="gClose" aria-label="關閉樂譜指導">✕</button></div>
+      <div class="g-lyr" id="gLyr"></div>
+      <div class="g-ins" id="gIns"></div>
+    </div>
+    <div class="strings" id="strings"></div>
+  </div>
+  <p class="hint">左手推搖桿換和弦（放開回中央和弦），右手在六條弦上橫向滑動刷弦或點單弦；轉動或點擊旋鈕換音色；點效果器開關，按「調整」改參數；開「泛音」後撥弦即為泛音；按「樂譜指導」貼上和弦譜或六線譜就會一步步教你彈；按「造型」可換吉他外觀；撥弦後手指按住往上推就是推弦，開「滑音」後換和弦時響著的弦會滑過去。</p>
+</div>
+<div class="sheet" id="sheet" hidden><div class="sh-in"><div class="sh-hd"><b>效果器</b><button id="shx" aria-label="關閉">完成</button></div><div class="presets" id="presets"></div><div id="fxlist"></div></div></div>
+<div class="sheet" id="skinSheet" hidden><div class="sh-in"><div class="sh-hd"><b>吉他造型</b><button id="skx">完成</button></div><div class="skins" id="skins"></div></div></div>
+<div class="sheet" id="scoreSheet" hidden><div class="sh-in"><div class="sh-hd"><b>樂譜</b><button id="scx">完成</button></div>
+<p class="sc-help">選一首示範歌曲，或貼上自己的和弦譜、選擇 .txt／.cho 檔。和弦寫在中括號裡：<code>[C]一閃一閃[F]亮[C]晶晶</code>，也可以把和弦寫在歌詞上一行。加一行 <code>撥弦: T321</code> 指定指法（數字是弦號、T 是低音弦），或 <code>刷法: ↓↓↑↑↓↑</code>；沒寫就每個和弦刷一下。也可以貼上<b>六線譜（TAB）</b>：六行 <code>e|--0--</code>、<code>B|--1--</code>…<code>E|-----</code>，App 會自動按弦，提示你每一音撥哪條弦，可加一行 <code>速度: 90</code>。</p>
+<div class="songs" id="songs"></div>
+<textarea id="scText" rows="9" spellcheck="false" placeholder="{title: 歌名}&#10;撥弦: T321&#10;[C]歌詞[G]歌詞..."></textarea>
+<div class="sc-row"><label class="filebtn">選擇檔案<input type="file" id="scFile" accept=".txt,.cho,.chopro,.pro,.crd,text/plain" hidden></label><button id="scClear">清除樂譜</button></div>
+<label class="row">示範速度<input type="range" id="scBpm" min="40" max="160" step="1" value="80"><output id="scBpmO">80</output></label>
+<p class="sc-err" id="scErr"></p>
+<button id="scLoad" class="sc-go">載入並開始指導</button></div></div>
+<div id="start"><div class="st-in"><b>口袋吉他</b><button id="goFs">全螢幕開始</button><button id="go" class="ghost">一般模式開始</button></div></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const OPEN=[40,45,50,55,59,64];
+const NN=['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];
+const CH={C:[-1,3,2,0,1,0],G:[3,2,0,0,0,3],Am:[-1,0,2,2,1,0],Em:[0,2,2,0,0,0],F:[1,3,3,2,1,1],Dm:[-1,-1,0,2,3,1],D:[-1,-1,0,2,3,2],E:[0,2,2,1,0,0],A:[-1,0,2,2,2,0],
+E7:[0,2,0,1,0,0],G7:[3,2,0,0,0,1],A7:[-1,0,2,0,2,0],D7:[-1,-1,0,2,1,2],B7:[-1,2,1,2,0,2],C7:[-1,3,2,3,1,0],Bm:[-1,2,4,4,3,2],'F#m':[2,4,4,2,2,2],'F#7':[2,4,2,3,2,2],
+'C#m':[-1,4,6,6,5,4],Bb:[-1,1,3,3,3,1],Gm:[3,5,5,3,3,3],Cmaj7:[-1,3,2,0,0,0],Fmaj7:[-1,-1,3,2,1,0],Em7:[0,2,0,0,0,0],Bbmaj7:[-1,1,3,2,3,1],Am7:[-1,0,2,0,1,0],Dm7:[-1,-1,0,2,1,1],Dmaj7:[-1,-1,0,2,2,2],Amaj7:[-1,0,2,1,2,0],Gmaj7:[3,2,0,0,0,2],
+Dsus2:[-1,-1,0,2,3,0],Dsus4:[-1,-1,0,2,3,3],Asus2:[-1,0,2,2,0,0],Asus4:[-1,0,2,2,3,0],Esus4:[0,2,2,2,0,0],Csus2:[-1,3,0,0,1,3],Csus4:[-1,3,3,0,1,1],Gsus4:[3,3,0,0,1,3]};
+const PCS={C:0,D:2,E:4,F:5,G:7,A:9,B:11},SH_E={'':[0,2,2,1,0,0],m:[0,2,2,0,0,0],7:[0,2,0,1,0,0],m7:[0,2,0,0,0,0],maj7:[0,-1,1,1,0,-1],sus4:[0,2,2,2,0,0]},
+SH_A={'':[-1,0,2,2,2,0],m:[-1,0,2,2,1,0],7:[-1,0,2,0,2,0],m7:[-1,0,2,0,1,0],maj7:[-1,0,2,1,2,0],sus2:[-1,0,2,2,0,0],sus4:[-1,0,2,2,3,0]};
+const CHORD_RE=/^([A-G])(#|b|♯|♭)?(m(?!aj)|min|maj|M|dim|aug|sus|add|°|\+|Δ|-)?(\d{1,2})?(sus[24]?|add\d{1,2}|M?\d{0,2})?(\/[A-G](#|b)?)?$/;
+function chordInfo(name){const m=/^([A-G])(#|b|♯|♭)?([^/]*)/.exec(name);if(!m)return null;let pc=PCS[m[1]];if(m[2]==='#'||m[2]==='♯')pc++;if(m[2]==='b'||m[2]==='♭')pc--;pc=(pc+12)%12;
+ const q=m[3],minor=/^(m(?!aj)|min|-)/.test(q);let t;
+ if(/dim|°/.test(q))t='m';else if(!minor&&/sus2/.test(q))t='sus2';else if(!minor&&/sus/.test(q))t='sus4';else if(/maj7|M7|Δ/.test(q))t=minor?'m7':'maj7';else if(/7|9|11|13/.test(q))t=minor?'m7':'7';else t=minor?'m':'';return{pc,t}}
+function getChord(name){if(!name)return null;if(CH[name])return CH[name];const ci=chordInfo(name);if(!ci)return null;const canon=NN[ci.pc]+ci.t;
+ if(CH[canon])return CH[name]=CH[canon];const rE=(ci.pc-4+12)%12,rA=(ci.pc-9+12)%12,eS=SH_E[ci.t],aS=SH_A[ci.t];
+ const useE=eS&&(!aS||rE<=rA),sh=useE?eS:aS,r=useE?rE:rA;return CH[name]=sh.map(f=>f<0?-1:f+r)}
+// order: center, N, NE, E, SE, S, SW, W, NW
+const KEYS={C:['C','G','Am','F','Em','Dm','E7','G7','Cmaj7'],G:['G','D','Em','C','Bm','Am','B7','D7','Em7'],D:['D','A','Bm','G','F#m','Em','F#7','A7','D7'],
+A:['A','E','F#m','D','C#m','Bm','B7','E7','A7'],F:['F','C','Dm','Bb','Am','Gm','A7','C7','Bbmaj7']};
+const TONES=[
+ {n:'木吉他',col:'#ffb347',br:.78,t:2.4,dur:3.5,drive:0,lp:9500,pk:[190,4],rv:.16,g:1.0},
+ {n:'尼龍古典吉他',col:'#ffd97a',br:.42,t:1.9,dur:3,drive:0,lp:4200,pk:[240,3],rv:.22,g:1.15},
+ {n:'電吉他・清音',col:'#5fd4ff',br:.62,t:4,dur:4.5,drive:1.6,lp:6000,pk:[900,2],rv:.28,g:.95},
+ {n:'電吉他・破音',col:'#ff5a5a',br:.8,t:5,dur:4.5,drive:28,lp:3600,pk:[700,3],rv:.14,g:.32},
+ {n:'爵士吉他',col:'#9cff7a',br:.3,t:3,dur:4,drive:1.2,lp:2300,pk:[300,2],rv:.22,g:1.2},
+ {n:'藍調過載',col:'#4f8bff',br:.6,t:4,dur:4.5,drive:6,lp:3200,pk:[800,3],rv:.2,g:.55},
+ {n:'搖滾破音',col:'#ff8a3d',br:.75,t:4.5,dur:4.5,drive:14,lp:4200,pk:[1200,3],rv:.15,g:.4},
+ {n:'重金屬',col:'#e43bff',br:.92,t:5,dur:4.5,drive:90,lp:4800,pk:[750,-8],rv:.08,g:.24},
+ {n:'復古 Fuzz',col:'#ffe14d',br:.7,t:5,dur:4.5,drive:150,lp:2400,pk:[400,4],rv:.12,g:.22},
+ {n:'12弦吉他',col:'#ffffff',br:.85,t:2.6,dur:3.5,drive:0,lp:10000,pk:[200,3],rv:.25,g:.85,twelve:1},
+ {n:'電貝斯',col:'#ff6fa8',br:.45,t:2.5,dur:3,drive:1.4,lp:1600,pk:[90,5],rv:.04,g:1.3,oct:-12}];
+const HARM=[['12品',12],['7品',19],['5品',24]];let tabF=null,gPend=new Set(),slideOn=false,prevName='',forced=null,song=null,gStep=0,gPi=0,demoT=null,autoChord=false,bpm=80;let harmOn=false,harmPos=0,key='C',dir=0,chord=CH.C,tone=0,latch=false,ac=null,nodes={},cache=new Map(),voices=[];
+
+/* ---------- audio ---------- */
+function impulse(sec){const sr=ac.sampleRate,L=sr*sec|0,b=ac.createBuffer(2,L,sr);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.2)}return b}
+function curve(k){const n=2048,c=new Float32Array(n),t=Math.tanh(k);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(k*x)/t}return c}
+function initAudio(){
+ if(ac){if(ac.state!=='running')ac.resume();return}
+ ac=new (window.AudioContext||window.webkitAudioContext)();
+ const N=nodes,G=v=>{const g=ac.createGain();g.gain.value=v;return g},F=(t,f,q)=>{const x=ac.createBiquadFilter();x.type=t;x.frequency.value=f;if(q!=null)x.Q.value=q;return x},O=f=>{const o=ac.createOscillator();o.frequency.value=f;o.start();return o};
+ N.in=G(1);
+ // wah
+ N.wahDry=G(1);N.wahF=F('bandpass',900,5);N.wahWet=G(0);N.wahLfo=O(2);N.wahDep=G(0);N.wahLfo.connect(N.wahDep);N.wahDep.connect(N.wahF.frequency);N.odIn=G(1);
+ N.in.connect(N.wahDry);N.wahDry.connect(N.odIn);N.in.connect(N.wahF);N.wahF.connect(N.wahWet);N.wahWet.connect(N.odIn);
+ // overdrive pedal
+ N.odDry=G(1);N.odSh=ac.createWaveShaper();N.odSh.oversample='4x';N.odTone=F('lowpass',4000,.7);N.odWet=G(0);N.amp=G(1);
+ N.odIn.connect(N.odDry);N.odDry.connect(N.amp);N.odIn.connect(N.odSh);N.odSh.connect(N.odTone);N.odTone.connect(N.odWet);N.odWet.connect(N.amp);
+ // amp voice (per tone)
+ N.sh=ac.createWaveShaper();N.sh.oversample='2x';N.lp=F('lowpass',8000,.7);N.pk=F('peaking',200,1.1);N.trem=G(1);N.post=G(1);
+ N.amp.connect(N.sh);N.sh.connect(N.lp);N.lp.connect(N.pk);N.pk.connect(N.trem);N.trem.connect(N.post);
+ N.trLfo=O(5);N.trDep=G(0);N.trLfo.connect(N.trDep);N.trDep.connect(N.trem.gain);
+ // chorus
+ N.mix=G(1);N.chDel=ac.createDelay(.1);N.chDel.delayTime.value=.018;N.chWet=G(0);N.chLfo=O(.8);N.chDep=G(0);N.chLfo.connect(N.chDep);N.chDep.connect(N.chDel.delayTime);
+ N.post.connect(N.mix);N.post.connect(N.chDel);N.chDel.connect(N.chWet);N.chWet.connect(N.mix);
+ // delay + reverb + out
+ N.comp=ac.createDynamicsCompressor();N.comp.threshold.value=-14;N.comp.ratio.value=4;N.master=G(.9);N.perc=G(.9);
+ N.dl=ac.createDelay(1.5);N.dlFb=G(0);N.dlLp=F('lowpass',3200);N.dlWet=G(0);N.mix.connect(N.dl);N.dl.connect(N.dlLp);N.dlLp.connect(N.dlFb);N.dlFb.connect(N.dl);N.dlLp.connect(N.dlWet);N.dlWet.connect(N.comp);
+ N.conv=ac.createConvolver();N.conv.buffer=impulse(2.6);N.wet=G(0);N.mix.connect(N.comp);N.mix.connect(N.conv);N.conv.connect(N.wet);N.wet.connect(N.comp);N.dlWet.connect(N.conv);
+ N.perc.connect(N.comp);N.comp.connect(N.master);N.master.connect(ac.destination);applyTone();applyFX();
+}
+function applyTone(){if(!ac)return;const T=TONES[tone],N=nodes,now=ac.currentTime;N.sh.curve=T.drive?curve(T.drive):null;N.lp.frequency.setTargetAtTime(T.lp,now,.02);
+ N.pk.frequency.value=T.pk[0];N.pk.gain.value=T.pk[1];N.post.gain.setTargetAtTime(T.g,now,.02);applyFX()}
+/* ---------- effects pedals ---------- */
+const FX_DEF={wah:{on:false,mode:'auto',rate:2,pos:.5},od:{on:false,drive:.55,tone:.6,level:.6},ch:{on:false,rate:.8,mix:.6},tr:{on:false,rate:5,depth:.6},dl:{on:false,time:.36,fb:.38,mix:.35},rv:{on:false,mix:.45}};
+let FX=JSON.parse(JSON.stringify(FX_DEF));
+try{const sv=JSON.parse(localStorage.getItem('pg-fx')||'null');if(sv)for(const k in FX)Object.assign(FX[k],sv[k]||{})}catch(e){}
+const wahHz=p=>350*Math.pow(2400/350,p);
+function applyFX(){
+ try{localStorage.setItem('pg-fx',JSON.stringify(FX))}catch(e){}
+ if(!ac)return;const N=nodes,t=ac.currentTime,S=(p,v)=>p.setTargetAtTime(v,t,.02),W=FX.wah,o=FX.od;
+ S(N.wahDry.gain,W.on?.12:1);S(N.wahWet.gain,W.on?2.2:0);
+ const f=N.wahF.frequency;f.cancelScheduledValues(t);
+ if(W.mode==='auto'){N.wahLfo.frequency.value=W.rate;f.setValueAtTime(950,t);S(N.wahDep.gain,W.on?650:0)}
+ else{S(N.wahDep.gain,0);f.setValueAtTime(W.mode==='manual'?wahHz(W.pos):450,t)}
+ if(o.on)N.odSh.curve=curve(2+o.drive*60);S(N.odDry.gain,o.on?0:1);S(N.odWet.gain,o.on?.25+o.level*.5-o.drive*.12:0);S(N.odTone.frequency,900+o.tone*6000);
+ N.chLfo.frequency.value=FX.ch.rate;S(N.chDep.gain,FX.ch.on?.004:0);S(N.chWet.gain,FX.ch.on?FX.ch.mix:0);
+ N.trLfo.frequency.value=FX.tr.rate;S(N.trem.gain,FX.tr.on?1-FX.tr.depth/2:1);S(N.trDep.gain,FX.tr.on?FX.tr.depth/2:0);
+ S(N.dl.delayTime,FX.dl.time);S(N.dlFb.gain,FX.dl.on?FX.dl.fb:0);S(N.dlWet.gain,FX.dl.on?FX.dl.mix:0);
+ S(N.wet.gain,TONES[tone].rv+(FX.rv.on?FX.rv.mix*.9:0));
+}
+let lastWah=0;
+function wahTouch(){if(!ac||!FX.wah.on||FX.wah.mode!=='touch')return;const t=ac.currentTime;if(t-lastWah<.03)return;lastWah=t;
+ const f=nodes.wahF.frequency;f.cancelScheduledValues(t);f.setValueAtTime(f.value,t);f.linearRampToValueAtTime(2300,t+.035);f.setTargetAtTime(420,t+.04,.22)}
+// Karplus–Strong plucked string with fractional-delay tuning
+function render(midi,ti,mute,harm){
+ const id=ti+'|'+midi+'|'+(mute?1:0)+(harm?'h':'');if(cache.has(id))return cache.get(id);
+ const T=TONES[ti],sr=ac.sampleRate,f=440*Math.pow(2,(midi-69)/12),P=sr/f,Ni=Math.floor(P-.6),d=P-Ni-.5,C=(1-d)/(1+d);
+ const t60=mute?.06:harm?Math.max(2.2,T.t*1.4):T.t*Math.pow(196/f,.35),rho=Math.pow(.001,1/(f*t60)),dur=mute?.22:T.dur,L=Math.ceil(dur*sr),y=new Float32Array(L);
+ const br=mute?.35:harm?.22:T.br,ex=new Float32Array(Ni+1);let s=0,m=0;for(let i=0;i<=Ni;i++){s+=br*((Math.random()*2-1)-s);ex[i]=s;m+=s}m/=Ni+1;
+ const pp=Math.max(1,Math.floor(Ni*.13));for(let i=Ni;i>=0;i--)ex[i]=(ex[i]-m)-(i>=pp?ex[i-pp]-m:0);
+ let vp=0,ap=0;for(let n=0;n<L;n++){const v=.5*((n>=Ni?y[n-Ni]:0)+(n>Ni?y[n-Ni-1]:0));const a=C*v+vp-C*ap;vp=v;ap=a;y[n]=(n<=Ni?ex[n]:0)+rho*a}
+ if(harm){let p0=0;for(let n=0;n<L;n++)p0=Math.max(p0,Math.abs(y[n]));const w=2*Math.PI*f/sr,tau=t60*sr/6.9;for(let n=0;n<L;n++)y[n]+=p0*.9*Math.sin(w*n)*Math.exp(-n/tau)*Math.min(1,n/(sr*.004))}
+ let pk=0;for(let n=0;n<L;n++)pk=Math.max(pk,Math.abs(y[n]));const k=pk?.6/pk:1,fo=Math.min(L,sr*.06|0);
+ for(let n=0;n<L;n++){y[n]*=k;if(n>L-fo)y[n]*=(L-n)/fo}
+ const b=ac.createBuffer(1,L,sr);b.getChannelData(0).set(y);cache.set(id,b);return b;
+}
+function pluck(i,vel=.8,mute=false,delay=0){
+ if(!ac)return;const fr=chord[i];if(fr<0&&!mute)return;
+ const TT=TONES[tone],midi=OPEN[i]+(fr<0?0:fr)+(harmOn&&!mute?HARM[harmPos][1]:0)+(TT.oct||0),src=ac.createBufferSource(),g=ac.createGain(),now=ac.currentTime+delay;
+ src.buffer=render(midi,tone,mute,harmOn&&!mute);g.gain.value=vel*(mute?.8:harmOn?.6:.5);
+ let out=g;if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=(i-2.5)*.1;g.connect(p);out=p}
+ src.connect(g);out.connect(nodes.in);
+ let src2=null;if(TT.twelve&&!mute){src2=ac.createBufferSource();src2.buffer=render(midi+(i<4?12:0),tone,false,harmOn);const g2=ac.createGain();g2.gain.value=i<4?.55:.7;src2.connect(g2);g2.connect(g);src2.start(now+.007)}
+ const old=voices[i];if(old){old.g.gain.setTargetAtTime(0,now,.012);try{old.src.stop(now+.12);old.src2&&old.src2.stop(now+.12)}catch(e){}}
+ voices[i]={src,src2,g,midi,t0:now,end:now+src.buffer.duration,bend:0,slide:0};src.start(now);if(!delay)wahTouch();setTimeout(()=>flash(i),delay*1000);
+}
+function setDet(i,time=.02){const v=voices[i];if(!v||!ac)return;const c=v.bend+v.slide,t=ac.currentTime;[v.src,v.src2].forEach(x=>{if(x&&x.detune){x.detune.cancelScheduledValues(t);x.detune.setTargetAtTime(c,t,time)}})}
+function slideTo(){if(!ac||!slideOn)return;const t=ac.currentTime,TT=TONES[tone];
+ voices.forEach((v,i)=>{if(!v||t>v.end-.3||chord[i]<0)return;const m=OPEN[i]+chord[i]+(harmOn?HARM[harmPos][1]:0)+(TT.oct||0);v.slide=(m-v.midi)*100;if(Math.abs(v.slide)>1200)return;setDet(i,.035);flash(i)})}
+function strum(down=true,mute=false){const ord=down?[0,1,2,3,4,5]:[5,4,3,2,1,0];wahTouch();ord.forEach((i,k)=>pluck(i,.75,mute,k*.011))}
+function noise(dur,freq,q,gain,when){const sr=ac.sampleRate,b=ac.createBuffer(1,sr*dur|0,sr),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=gain;s.connect(f);f.connect(g);g.connect(nodes.perc);s.start(when)}
+function knock(){const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(52,t+.14);
+ g.gain.setValueAtTime(1.1,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(nodes.perc);o.start(t);o.stop(t+.32);noise(.08,380,.8,1.2,t)}
+function chick(){strum(true,true);noise(.06,2600,1,.9,ac.currentTime)}
+
+/* ---------- UI ---------- */
+const strEl=$('#strings');
+strEl.innerHTML=OPEN.map((m,i)=>`<div class="str" style="--w:${(4.2-i*.55).toFixed(2)}px"><span class="note"></span><span class="num">${6-i}弦</span></div>`).join('');
+const strs=[...strEl.children];
+function flash(i){const e=strs[i];e.classList.remove('hit');void e.offsetWidth;e.classList.add('hit')}
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+function drawKeys(){$('#keys').innerHTML=Object.keys(KEYS).map(k=>`<button class="chip" data-k="${k}">${k==='曲'?'曲':k}</button>`).join('')}drawKeys();
+const curName=()=>forced||KEYS[key][dir];
+const ANG=[null,0,45,90,135,180,225,270,315];
+function drawLabels(){const tg=song&&song.steps[gStep]?song.steps[gStep].c:null,L=KEYS[key];
+ $('#lbls').innerHTML=L.map((c,j)=>{if(!j||!c)return'';const a=ANG[j]*Math.PI/180;return`<span class="lbl${j===dir&&!forced?' on':''}${c===tg&&c!==curName()?' tgt':''}" style="${c.length>4?'font-size:10px;':''}left:${50+40*Math.sin(a)}%;top:${50-40*Math.cos(a)}%">${c}</span>`}).join('');
+ $('#stick').textContent=L[0]||'';$('#stick').classList.toggle('tgt',!!tg&&L[0]===tg&&tg!==curName())}
+function drawDiag(fr){
+ const pos=fr.filter(f=>f>0),mx=Math.max(0,...pos),base=mx>4?Math.min(...pos):1,x=i=>8+i*9,y0=14,h=13;let s='';
+ for(let k=0;k<=4;k++)s+=`<line x1="8" x2="53" y1="${y0+k*h}" y2="${y0+k*h}" stroke="currentColor" stroke-width="${k===0&&base===1?3:1}" opacity=".7"/>`;
+ for(let i=0;i<6;i++){s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${y0}" y2="${y0+4*h}" stroke="currentColor" opacity=".7"/>`;const f=fr[i];
+  if(f<0)s+=`<text x="${x(i)}" y="9" font-size="8" text-anchor="middle" fill="currentColor">×</text>`;
+  else if(f===0)s+=`<circle cx="${x(i)}" cy="6.5" r="2.6" fill="none" stroke="currentColor"/>`;
+  else s+=`<circle cx="${x(i)}" cy="${y0+(f-base+.5)*h}" r="3.6" fill="currentColor"/>`}
+ if(base>1)s+=`<text x="56" y="${y0+.5*h+3}" font-size="8" fill="currentColor">${base}</text>`;$('#diag').innerHTML=s}
+function render_ui(){
+ const name=tabF?'TAB':curName();chord=tabF?tabF:getChord(name);if(name!==prevName){prevName=name;slideTo()}$('#sChord').textContent=name;$('#sTone').textContent=TONES[tone].n;$('#sKey').textContent=tabF?'六線譜 · 自動按弦':forced?'自動換和弦':`${key==='曲'?'樂曲':key+' 調'} · ${dir?DIRN[dir]:'中央'}`;
+ drawDiag(chord);drawLabels();
+ strs.forEach((e,i)=>{const f=chord[i];e.classList.toggle('off',f<0);e.classList.toggle('harm',harmOn);e.querySelector('.num').textContent=`${6-i}弦`;e.querySelector('.note').textContent=f<0?'×':NN[(OPEN[i]+f+(harmOn?HARM[harmPos][1]:0))%12]+(harmOn?'◇':'')});
+ document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.k===key));
+ renderGuide();
+}
+function setDir(d){if(tabF)return;if(!KEYS[key][d])return;if(d===dir&&!forced)return;dir=d;forced=null;render_ui();buzz(6)}
+function setTone(t){tone=(t+TONES.length)%TONES.length;document.documentElement.style.setProperty('--acc',TONES[tone].col);
+ $('#knob').style.transform=`rotate(${-120+tone*240/(TONES.length-1)}deg)`;applyTone();render_ui();buzz(10)}
+
+/* joystick */
+const joy=$('#joy'),stick=$('#stick');let joyId=null;
+function joyMove(e){const r=joy.getBoundingClientRect(),R=r.width/2;let dx=e.clientX-r.left-R,dy=e.clientY-r.top-R;const dist=Math.hypot(dx,dy)/R;
+ const lim=.3,sc=dist>lim?lim/dist:1;stick.style.transform=`translate(${dx*sc}px,${dy*sc}px)`;
+ if(dist<.22){if(!latch||e.type==='pointerdown')setDir(0);return}
+ const a=(Math.atan2(dx,-dy)*180/Math.PI+360)%360;setDir(1+Math.round(a/45)%8)}
+joy.addEventListener('pointerdown',e=>{initAudio();joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joy.classList.add('act','drag');joyMove(e)});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
+const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.classList.remove('drag','act');stick.style.transform='';if(!latch)setDir(0)};
+joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+
+/* strings: tap a bar to pluck, swipe across to strum */
+const track=new Map();
+const idxAt=x=>{const r=strEl.getBoundingClientRect();return Math.max(0,Math.min(5,Math.floor((x-r.left)/r.width*6)))};
+strEl.addEventListener('pointerdown',e=>{initAudio();strEl.setPointerCapture(e.pointerId);const i=idxAt(e.clientX);track.set(e.pointerId,{i,t:performance.now(),n:1,y0:e.clientY});pluck(i,.7+Math.random()*.15);guideHit('s',i)});
+strEl.addEventListener('pointermove',e=>{const s=track.get(e.pointerId);if(!s)return;const n=idxAt(e.clientX);
+ if(n===s.i){if(s.n===1&&voices[n]){const h=strEl.clientHeight||300,c=Math.max(-100,Math.min(200,(s.y0-e.clientY)/(h*.3)*200));if(Math.abs(c)>8||s.bent){s.bent=true;voices[n].bend=c;setDet(n,.008);strs[n].style.setProperty('--bx',(c/40).toFixed(1)+'px')}}return}
+ if(s.bent){const v=voices[s.i];if(v){v.bend=0;setDet(s.i,.04)}s.bent=false;strs[s.i].style.removeProperty('--bx')}
+ const now=performance.now(),sp=Math.min(1,40/Math.max(8,now-s.t)),st=n>s.i?1:-1;for(let k=s.i+st;k!==n+st;k+=st){pluck(k,.55+.35*sp);s.n++;if(tabF)guideHit('s',k);else if(s.n===3)guideHit('strum',st>0?'↓':'↑');else if(s.n<3)guideHit('s',k)}s.i=n;s.t=now});
+const strEnd=e=>{const s=track.get(e.pointerId);if(s&&s.bent){const v=voices[s.i];if(v){v.bend=0;setDet(s.i,.05)}strs[s.i].style.removeProperty('--bx')}track.delete(e.pointerId)};strEl.addEventListener('pointerup',strEnd);strEl.addEventListener('pointercancel',strEnd);
+
+/* strike pads */
+function padHit(el,fn){el.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();fn();el.classList.add('hit');buzz(12)});
+ const up=()=>el.classList.remove('hit');el.addEventListener('pointerup',up);el.addEventListener('pointerleave',up);el.addEventListener('pointercancel',up)}
+function setHarm(on){harmOn=on;const b=$('#harm');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);render_ui();buzz(8)}
+$('#harm').addEventListener('click',()=>{initAudio();setHarm(!harmOn)});
+$('#hpos').addEventListener('click',()=>{initAudio();harmPos=(harmPos+1)%HARM.length;$('#hpos').textContent=HARM[harmPos][0];if(!harmOn)setHarm(true);else render_ui()});
+$('#slide').addEventListener('click',e=>{initAudio();slideOn=!slideOn;e.currentTarget.classList.toggle('on',slideOn);e.currentTarget.setAttribute('aria-pressed',slideOn);buzz(8)});
+padHit($('#padA'),knock);padHit($('#padB'),chick);
+
+/* tone knob: rotate or tap */
+const knob=$('#knob');let kn=null;
+const kAng=e=>{const r=knob.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)};
+knob.addEventListener('pointerdown',e=>{initAudio();knob.setPointerCapture(e.pointerId);kn={a:kAng(e),acc:0,moved:false}});
+knob.addEventListener('pointermove',e=>{if(!kn)return;const a=kAng(e);let d=a-kn.a;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;kn.a=a;kn.acc+=d;
+ if(Math.abs(kn.acc)>.55){setTone(tone+Math.sign(kn.acc));kn.acc=0;kn.moved=true}});
+knob.addEventListener('pointerup',()=>{if(kn&&!kn.moved)setTone(tone+1);kn=null});
+knob.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setTone(tone+1)}});
+
+$('#keys').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;key=b.dataset.k;if(!KEYS[key][dir])dir=0;forced=null;render_ui()});
+$('#latch').addEventListener('click',e=>{latch=!latch;e.currentTarget.classList.toggle('on',latch);e.currentTarget.setAttribute('aria-pressed',latch);if(!latch)setDir(0)});
+
+/* keyboard for desktop: 1-6 strings, space strum, Q W E / A S D / Z X C joystick */
+const KD={s:0,w:1,e:2,d:3,c:4,x:5,z:6,a:7,q:8};
+addEventListener('keydown',e=>{if(e.repeat||e.target.closest('button'))return;initAudio();const k=e.key.toLowerCase();
+ if(k>='1'&&k<='6'){pluck(+k-1,.8);guideHit('s',+k-1)}else if(k===' '){e.preventDefault();strum(true);guideHit('strum','↓')}else if(k in KD)setDir(KD[k]);else if(k==='j')knock();else if(k==='k')chick();else if(k==='t')setTone(tone+1);else if(k==='h')setHarm(!harmOn)});
+
+const startApp=fs=>{try{initAudio()}catch(err){$('#go').textContent='此瀏覽器不支援音訊';return}if(fs)toggleFS(true);$('#start').remove()};
+$('#go').addEventListener('click',()=>startApp(false));$('#goFs').addEventListener('click',()=>startApp(true));
+/* effects UI */
+const FXN=[['wah','Wah'],['od','破音'],['ch','合唱'],['tr','顫音'],['dl','延遲'],['rv','殘響']];
+const PARAMS={wah:[['rate','自動速度',.3,8,.1,'Hz']],od:[['drive','增益'],['tone','音色'],['level','音量']],ch:[['rate','速度',.1,4,.1,'Hz'],['mix','深度']],
+ tr:[['rate','速度',1,12,.1,'Hz'],['depth','深度']],dl:[['time','時間',.08,.8,.01,'s'],['fb','回授',0,.85],['mix','混合']],rv:[['mix','混合']]};
+const PRESETS=[['全部關閉',{}],['搖滾破音',{od:{on:true,drive:.6,tone:.55,level:.6},rv:{on:true,mix:.3}}],['重金屬',{od:{on:true,drive:1,tone:.45,level:.55},dl:{on:true,time:.12,fb:.15,mix:.15}}],
+ ['放克 Wah',{wah:{on:true,mode:'touch'},od:{on:true,drive:.25,tone:.7,level:.6}}],['空間感',{ch:{on:true,rate:.6,mix:.6},dl:{on:true,time:.42,fb:.45,mix:.4},rv:{on:true,mix:.7}}],['衝浪顫音',{tr:{on:true,rate:6,depth:.7},rv:{on:true,mix:.6}}]];
+const fmt=(v,u)=>u?(+v).toFixed(u==='s'?2:1)+u:Math.round(v*100)+'%';
+function drawFX(){
+ $('#fxbar').innerHTML=FXN.map(([k,n])=>`<button class="fx${FX[k].on?' on':''}" data-fx="${k}" aria-pressed="${FX[k].on}">${n}</button>`).join('')+'<button class="fxset" id="fxset">調整</button>';
+ $('#wahped').hidden=!(FX.wah.on&&FX.wah.mode==='manual');$('#wahdot').style.left=(4+FX.wah.pos*92)+'%';
+ $('#fxlist').innerHTML=FXN.map(([k,n])=>`<div class="fxi"><div class="fxh"><span>${n}</span><button class="sw${FX[k].on?' on':''}" data-sw="${k}" aria-label="${n} 開關" aria-pressed="${FX[k].on}"></button></div>`+
+  (k==='wah'?`<div class="seg">${[['auto','自動掃頻'],['touch','撥弦觸發'],['manual','手動踏板']].map(([m,l])=>`<button data-mode="${m}" class="${FX.wah.mode===m?'on':''}">${l}</button>`).join('')}</div>`:'')+
+  PARAMS[k].map(([p,l,mn=0,mx=1,st=.01,u=''])=>`<label class="row">${l}<input type="range" min="${mn}" max="${mx}" step="${st}" value="${FX[k][p]}" data-k="${k}" data-p="${p}" data-u="${u}"><output>${fmt(FX[k][p],u)}</output></label>`).join('')+'</div>').join('');
+}
+$('#fxbar').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(b){initAudio();FX[b.dataset.fx].on=!FX[b.dataset.fx].on;applyFX();drawFX();buzz(10)}else if(e.target.id==='fxset')$('#sheet').hidden=false});
+$('#fxlist').addEventListener('click',e=>{const sw=e.target.closest('[data-sw]'),md=e.target.closest('[data-mode]');initAudio();
+ if(sw){FX[sw.dataset.sw].on=!FX[sw.dataset.sw].on}else if(md){FX.wah.mode=md.dataset.mode;FX.wah.on=true}else return;applyFX();drawFX()});
+$('#fxlist').addEventListener('input',e=>{const r=e.target;if(!r.dataset.k)return;FX[r.dataset.k][r.dataset.p]=+r.value;r.nextElementSibling.textContent=fmt(r.value,r.dataset.u);applyFX()});
+$('#presets').innerHTML=PRESETS.map((p,i)=>`<button data-pre="${i}">${p[0]}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-pre]');if(!b)return;initAudio();const P=PRESETS[b.dataset.pre][1];
+ for(const k in FX){FX[k].on=false;if(P[k])Object.assign(FX[k],P[k])}applyFX();drawFX()});
+$('#shx').addEventListener('click',()=>$('#sheet').hidden=true);
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('#sheet').hidden=true});
+const wp=$('#wahped');let wpId=null;
+const wahMove=e=>{const r=wp.getBoundingClientRect();FX.wah.pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));$('#wahdot').style.left=(4+FX.wah.pos*92)+'%';
+ if(ac)nodes.wahF.frequency.setTargetAtTime(wahHz(FX.wah.pos),ac.currentTime,.012)};
+wp.addEventListener('pointerdown',e=>{initAudio();wpId=e.pointerId;wp.setPointerCapture(e.pointerId);wahMove(e)});
+wp.addEventListener('pointermove',e=>{if(e.pointerId===wpId)wahMove(e)});
+wp.addEventListener('pointerup',()=>{wpId=null;try{localStorage.setItem('pg-fx',JSON.stringify(FX))}catch(e){}});
+/* fullscreen */
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3500)}
+const de=document.documentElement,fsReq=de.requestFullscreen||de.webkitRequestFullscreen,fsExit=document.exitFullscreen||document.webkitExitFullscreen,fsCur=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const iOS=/iP(hone|od)/.test(navigator.userAgent);
+function fsFail(){toast(iOS?'iPhone 的瀏覽器不支援全螢幕：請用 Safari 分享 →「加入主畫面」，從主畫面開啟就是全螢幕':'這裡不允許全螢幕：請用 Chrome／Safari 直接開啟網頁，或安裝 App 版')}
+function toggleFS(on){if(!fsReq){fsFail();return}try{const want=on===undefined?!fsCur():on;if(want===!!fsCur())return;const r=want?fsReq.call(de,{navigationUI:'hide'}):fsExit.call(document);if(r&&r.catch)r.catch(fsFail)}catch(e){fsFail()}}
+{const fsb=$('#fs');if(standalone){fsb.hidden=true;$('#goFs').hidden=true;$('#go').classList.remove('ghost');$('#go').textContent='點一下開始彈奏'}
+ const upd=()=>fsb.classList.toggle('on',!!fsCur());document.addEventListener('fullscreenchange',upd);document.addEventListener('webkitfullscreenchange',upd);
+ fsb.addEventListener('click',()=>toggleFS())}
+drawFX();
+/* ---------- score & guidance ---------- */
+const DIRN=['中央','上','右上','右','右下','下','左下','左','左上'];
+const SONGS=[
+['小星星',`{title: 小星星}
+撥弦: T321
+[C]一閃一閃[F]亮[C]晶晶
+[F]滿天[C]都是[G7]小[C]星星
+[C]掛在[F]天上[C]放光[G7]明
+[C]好像[F]許多[C]小眼[G7]睛
+[C]一閃一閃[F]亮[C]晶晶
+[F]滿天[C]都是[G7]小[C]星星`],
+['生日快樂',`{title: 生日快樂}
+撥弦: T32
+[C]祝你生日[G7]快樂
+[G7]祝你生日[C]快樂
+[C]祝你生日[F]快樂
+[C]祝你[G7]生日[C]快樂`],
+['兩隻老虎',`{title: 兩隻老虎}
+刷法: ↓↓↑
+[C]兩隻老虎 [C]兩隻老虎
+[C]跑得[G7]快 [C]跑得[G7]快
+[C]一隻沒有耳朵 [G7]一隻沒有尾[C]巴
+[C]真[G7]奇[C]怪 [C]真[G7]奇[C]怪`],
+['茉莉花',`{title: 茉莉花}
+撥弦: T3231
+[G]好一朵美麗的[Em]茉莉花
+[C]好一朵美麗的[G]茉莉花
+[G]芬芳美麗[Em]滿枝椏
+[Am]又香又白[D]人人誇
+[G]讓我來將你[Em]摘下
+[C]送給[D]別人家
+[Em]茉莉花呀[D]茉莉[G]花`],
+['Amazing Grace',`{title: Amazing Grace 奇異恩典}
+撥弦: T32
+[G]Amazing [G7]grace how [C]sweet the [G]sound
+That [G]saved a [Em]wretch like [D]me
+I [G]once was [G7]lost but [C]now am [G]found
+Was [Em]blind but [D]now I [G]see`],
+['卡農和弦',`{title: 卡農和弦進行}
+撥弦: T3231
+D   A   Bm   F#m
+G   D   G    A
+D   A   Bm   F#m
+G   D   G    A`],
+['12小節藍調',`{title: 12 小節藍調（A）}
+{tone: 藍調過載}
+刷法: ↓↓↑
+A7  A7  A7  A7
+D7  D7  A7  A7
+E7  D7  A7  E7`],
+['日系搖滾抒情',`{title: 日系搖滾抒情練習（原創）}
+{tone: 搖滾破音}
+刷法: ↓↓↑↑↓↑
+Em   C    D    G
+Em   C    D    B7
+C    D    Bm   Em
+Am   D    G    G
+C    D    Em   Em
+C    D    B7   Em`],
+['歡樂頌（六線譜）',`{title: 歡樂頌（六線譜）}
+{tone: 電吉他・清音}
+速度: 100
+e|-0---0---1---3---3---1---0-------|
+B|-----------------------------3---|
+G|---------------------------------|
+D|---------------------------------|
+A|---------------------------------|
+E|---------------------------------|
+
+e|-------------0---0---------------|
+B|-1---1---3-------------3-3-------|
+G|---------------------------------|
+D|---------------------------------|
+A|---------------------------------|
+E|---------------------------------|
+
+e|-0---0---1---3---3---1---0-------|
+B|-----------------------------3---|
+G|---------------------------------|
+D|---------------------------------|
+A|---------------------------------|
+E|---------------------------------|
+
+e|-------------0-------------------|
+B|-1---1---3-------3-----1-1-------|
+G|---------------------------------|
+D|---------------------------------|
+A|---------------------------------|
+E|---------------------------------|`],
+['小星星（六線譜）',`{title: 小星星（六線譜）}
+{tone: 木吉他}
+速度: 90
+e|---------3---3---5---5---3-------|
+B|-1---1---------------------------|
+G|---------------------------------|
+D|---------------------------------|
+A|---------------------------------|
+E|---------------------------------|
+
+e|-1---1---0---0-------------------|
+B|-----------------3---3---1-------|
+G|---------------------------------|
+D|---------------------------------|
+A|---------------------------------|
+E|---------------------------------|`],
+['強力和弦 Riff',`{title: 強力和弦 Riff（原創）}
+{tone: 重金屬}
+速度: 110
+e|-----------------------------------|
+B|-----------------------------------|
+G|-----------------------------------|
+D|-----------------------------------|
+A|-2-2-----5---2---7---5-2-----2-2---|
+E|-0-0-0-0-3---0---5---3-0-----0-0-0-|
+
+e|-------------------|
+B|-------------------|
+G|-------------------|
+D|---5---7-----------|
+A|---3---5---2-------|
+E|-0---------0-------|`],
+['重金屬刷弦',`{title: 重金屬刷弦練習}
+{tone: 重金屬}
+刷法: ↓↓↓↓
+Em  C   D   Em
+Em  C   D   B7
+Em  G   D   Em`]];
+const SAMPLE=SONGS[0][1];
+const isChordTok=t=>t==='|'||t==='-'||t==='/'||t==='%'||CHORD_RE.test(t);
+const isChordLine=l=>{const t=l.trim().split(/\s+/).filter(Boolean);return t.length>0&&t.every(isChordTok)&&t.some(x=>CHORD_RE.test(x))};
+const dw=ch=>/[⺀-￯]/.test(ch)?2:1;
+function patTok(str){const out=[];for(const ch of str.replace(/\s+/g,'')){if(/[1-6]/.test(ch))out.push(ch);else if(/[TtPpBb]/.test(ch))out.push('T');else if(/[↓下Dd]/.test(ch))out.push('↓');else if(/[↑上Uu]/.test(ch))out.push('↑')}return out}
+function parseScore(txt){
+ let title='',pat=null,toneName='';const lines=[],steps=[];const raw=txt.replace(/\r/g,'').split('\n');
+ const push=segs=>{const li=lines.length;segs.forEach((g,si)=>{if(g.c){if(!getChord(g.c))throw new Error('看不懂和弦「'+g.c+'」');steps.push({c:g.c,line:li,seg:si,pat})}});lines.push(segs)};
+ for(let i=0;i<raw.length;i++){const l=raw[i];const t=l.trim();if(!t||t.startsWith('#'))continue;
+  let m=/^\{\s*(title|t)\s*:\s*(.*?)\s*\}$/i.exec(t);if(m){title=m[2];continue}m=/^(?:\{\s*tone\s*:\s*(.*?)\s*\}|音色\s*[:：]\s*(.+))$/i.exec(t);if(m){toneName=(m[1]||m[2]).trim();continue}if(/^\{.*\}$/.test(t))continue;
+  m=/^(撥弦|指法|刷法|節奏|pattern|strum)\s*[:：]\s*(.+)$/i.exec(t);if(m){const p=patTok(m[2]);pat=p.length?p:null;continue}
+  m=/^(歌名|曲名|title)\s*[:：]\s*(.+)$/i.exec(t);if(m){title=m[2];continue}
+  if(t.includes('[')){const segs=[];const re=/\[([^\]]+)\]/g;let last=0,c=null,mm;while((mm=re.exec(l))){const tx=l.slice(last,mm.index);if(tx||c)segs.push({c,t:tx});c=mm[1].trim();last=re.lastIndex}segs.push({c,t:l.slice(last)});push(segs.filter(g=>g.c||g.t.trim()));continue}
+  if(isChordLine(l)){const toks=[];const re=/\S+/g;let mm;while((mm=re.exec(l)))if(CHORD_RE.test(mm[0]))toks.push({c:mm[0],col:mm.index});
+   const nx=raw[i+1];if(nx&&nx.trim()&&!isChordLine(nx)&&!/^\{/.test(nx.trim())&&!nx.includes('[')){i++;const chars=[...nx];const pos=[];let w=0;chars.forEach(ch=>{pos.push(w);w+=dw(ch)});
+    const idx=col=>{let k=pos.findIndex(p=>p>=col);return k<0?chars.length:k};const segs=[];const f=idx(toks[0].col);if(f>0)segs.push({c:null,t:chars.slice(0,f).join('')});
+    toks.forEach((tk,j)=>{const a=idx(tk.col),b=j+1<toks.length?idx(toks[j+1].col):chars.length;segs.push({c:tk.c,t:chars.slice(a,Math.max(a,b)).join('')})});push(segs)}
+   else push(toks.map(tk=>({c:tk.c,t:''})));continue}
+  push([{c:null,t:l}])}
+ if(!steps.length)throw new Error('沒有找到和弦，請用 [C] 這種寫法標示和弦');return{title:title||'我的樂譜',lines,steps,toneName}}
+function parseTab(txt){const raw=txt.replace(/\r/g,'').split('\n');let title='',toneName='',tempo=0,off=0,i=0,found=false;const ev=[];
+ const isTL=l=>/^\s*[eEBGDAa]\s*[|:]/.test(l)&&/-/.test(l);
+ while(i<raw.length){const t=raw[i].trim();let m;
+  if((m=/^\{\s*(title|t)\s*:\s*(.*?)\s*\}$/i.exec(t))||(m=/^(歌名|曲名)\s*[:：]\s*(.+)$/.exec(t))){title=m[2];i++;continue}
+  if((m=/^(?:\{\s*tone\s*:\s*(.*?)\s*\}|音色\s*[:：]\s*(.+))$/i.exec(t))){toneName=(m[1]||m[2]).trim();i++;continue}
+  if((m=/^(?:\{\s*tempo\s*:\s*(\d+)\s*\}|(?:速度|tempo|bpm)\s*[:：]?\s*(\d+))$/i.exec(t))){tempo=+(m[1]||m[2]);i++;continue}
+  const blk=raw.slice(i,i+6);
+  if(blk.length===6&&blk.every(isTL)){found=true;let len=0;
+   blk.forEach((l,k)=>{const sIdx=5-k,body=l.replace(/^\s*[eEBGDAa]\s*[|:]/,'');len=Math.max(len,body.length);const re=/\d+/g;let mm;
+    while((mm=re.exec(body))){const f=+mm[0];if(f>24)continue;const pos=off+mm.index;let e=ev.find(x=>x.pos===pos);if(!e){e={pos,notes:[]};ev.push(e)}if(!e.notes.some(n=>n.s===sIdx))e.notes.push({s:sIdx,f})}});
+   off+=len;i+=6;continue}
+  i++}
+ if(!found||!ev.length)return null;ev.sort((a,b)=>a.pos-b.pos);return{title:title||'我的六線譜',toneName,tempo,tab:true,steps:ev}}
+function setToneByName(n){const ti=TONES.findIndex(T=>T.n.replace(/[・\s]/g,'')===n.replace(/[・\s]/g,''));if(ti>=0&&ti!==tone)setTone(ti)}
+function loadTab(tb,txt){song=tb;tabF=[0,0,0,0,0,0];if(tb.toneName)setToneByName(tb.toneName);if(tb.tempo){bpm=tb.tempo;$('#scBpm').value=bpm;$('#scBpmO').textContent=bpm}
+ if(KEYS['曲']){delete KEYS['曲'];if(key==='曲')key='C';drawKeys()}dir=0;forced=null;gStep=0;gPi=0;gMsg='';
+ document.body.classList.add('guiding');$('#guide').hidden=false;try{localStorage.setItem('pg-song',txt)}catch(e){}applyTarget();render_ui()}
+function songLayout(steps){const cnt={};steps.forEach(s=>cnt[s.c]=(cnt[s.c]||0)+1);const order=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]),POS=[0,1,3,5,7,2,4,6,8],arr=Array(9);
+ order.slice(0,9).forEach((c,j)=>arr[POS[j]]=c);return arr}
+const stepPat=st=>st.pat||['↓'];
+const bassIdx=()=>{const i=chord.findIndex(f=>f>=0);return i<0?0:i};
+const tokIdx=t=>t==='T'?bassIdx():6-(+t);
+function loadSong(txt,startNow=true){stopDemo();tabF=null;const tb=parseTab(txt);if(tb)return loadTab(tb,txt);song=parseScore(txt);if(song.toneName){const ti=TONES.findIndex(T=>T.n.replace(/[・\s]/g,'')===song.toneName.replace(/[・\s]/g,''));if(ti>=0&&ti!==tone)setTone(ti)}KEYS['曲']=songLayout(song.steps);drawKeys();key='曲';dir=0;forced=null;gStep=0;gPi=0;
+ document.body.classList.add('guiding');$('#guide').hidden=false;try{localStorage.setItem('pg-song',txt)}catch(e){}applyTarget();render_ui()}
+function clearSong(){stopDemo();song=null;tabF=null;delete KEYS['曲'];if(key==='曲')key='C';dir=0;forced=null;drawKeys();$('#guide').hidden=true;document.body.classList.remove('guiding');try{localStorage.removeItem('pg-song')}catch(e){}render_ui()}
+function applyTarget(){if(!song)return;if(song.tab){const ev=song.steps[gStep];ev.notes.forEach(n=>tabF[n.s]=n.f);gPend=new Set(ev.notes.map(n=>n.s));return}const c=song.steps[gStep].c,d=KEYS[key].indexOf(c);if(autoChord||demoT){if(d>=0){dir=d;forced=null}else forced=c}}
+let gMsg='',gBad=false;
+function goStep(n){if(!song)return;gStep=Math.max(0,Math.min(song.steps.length-1,n));gPi=0;gMsg='';applyTarget();render_ui()}
+function renderGuide(){
+ strs.forEach(e=>e.classList.remove('next','nextall'));if(!song)return;if(song.tab)return renderTabGuide();$('#gAuto').hidden=false;const st=song.steps[gStep],p=stepPat(st),cn=curName(),ok=cn===st.c;
+ $('#gTitle').textContent=song.title;$('#gStep').textContent=`${gStep+1}/${song.steps.length}`;
+ const li=st.line;$('#gLyr').innerHTML=song.lines[li].map((g,si)=>{const k=song.steps.findIndex(x=>x.line===li&&x.seg===si);const cls=k<0?'':k<gStep?' done':k===gStep?' cur':'';
+  return`<span class="sg${cls}"><i>${g.c?esc(g.c):''}</i><span>${esc(g.t)||'&nbsp;'}</span></span>`}).join('');
+ const d=KEYS[key].indexOf(st.c),nx=song.steps[gStep+1];
+ let h=ok?`和弦 <b>${esc(st.c)}</b> ✓`:`換到 <b>${esc(st.c)}</b>：${d>=0?'搖桿推「'+DIRN[d]+'」':'按「自動換」'}`;
+ h+=`<span>${st.pat?'撥弦':'刷弦'} ${p.map((t,i)=>`<span class="tok${i<gPi?' ok':i===gPi&&ok?' now':''}">${t==='T'?'T':t}</span>`).join('')}</span>`;
+ if(nx)h+=`<span style="color:var(--dim)">下一個 ${esc(nx.c)}</span>`;if(gMsg)h+=`<span class="gmsg${gBad?' bad':''}">${gMsg}</span>`;$('#gIns').innerHTML=h;
+ $('#gAuto').classList.toggle('on',autoChord);$('#gAuto').setAttribute('aria-pressed',autoChord);$('#gDemo').textContent=demoT?'停止':'示範';
+ if(ok){const t=p[gPi];if(t==='↓'||t==='↑')strs.forEach((e,i)=>chord[i]>=0&&e.classList.add('nextall'));else if(t)strs[tokIdx(t)].classList.add('next')}}
+function renderTabGuide(){const ev=song.steps[gStep],nx=song.steps[gStep+1];
+ $('#gTitle').textContent=song.title;$('#gStep').textContent=`${gStep+1}/${song.steps.length}`;
+ const a=Math.max(0,gStep-3),b=Math.min(song.steps.length,a+10);
+ let h='<div class="tabv"><div class="tcol tl">'+['e','B','G','D','A','E'].map(x=>`<span>${x}</span>`).join('')+'</div>';
+ for(let k=a;k<b;k++){const e=song.steps[k];h+=`<div class="tcol${k<gStep?' done':k===gStep?' cur':''}">`+[5,4,3,2,1,0].map(sI=>{const n=e.notes.find(x=>x.s===sI);return`<span>${n?`<b class="${k===gStep&&!gPend.has(sI)?'ok':''}">${n.f}</b>`:''}</span>`}).join('')+'</div>'}
+ $('#gLyr').innerHTML=h+'</div>';
+ const desc=ev.notes.slice().sort((x,y)=>y.s-x.s).map(n=>`${6-n.s}弦${n.f?'第'+n.f+'格':'空弦'}`).join('、');
+ let g=`撥 <b>${desc}</b>`;if(ev.notes.length>1)g+='<span style="color:var(--dim)">（一起撥或刷過）</span>';
+ if(nx)g+=`<span style="color:var(--dim)">下一個 ${nx.notes.map(n=>(6-n.s)+'弦'+n.f+'格').join(' ')}</span>`;
+ if(gMsg)g+=`<span class="gmsg${gBad?' bad':''}">${gMsg}</span>`;$('#gIns').innerHTML=g;
+ $('#gAuto').hidden=true;$('#gDemo').textContent=demoT?'停止':'示範';
+ ev.notes.forEach(n=>{if(gPend.has(n.s)){strs[n.s].classList.add('next');strs[n.s].querySelector('.num').textContent=`${6-n.s}弦 ${n.f}格`}})}
+function tabTick(){if(!song||!song.tab){stopDemo();return}applyTarget();render_ui();const ev=song.steps[gStep];ev.notes.forEach((n,k)=>pluck(n.s,.8,false,k*.008));
+ const nx=song.steps[gStep+1];if(!nx){demoT=setTimeout(()=>{stopDemo();gStep=0;applyTarget();gMsg='示範結束，換你彈彈看';gBad=false;render_ui()},700);return}
+ const ms=Math.max(60,(nx.pos-ev.pos)*60000/bpm/4);demoT=setTimeout(()=>{gStep++;tabTick()},ms)}
+const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function guideHit(type,v){if(!song||demoT)return;
+ if(song.tab){if(type!=='s'||!gPend.has(v))return;gPend.delete(v);gMsg='';if(!gPend.size){if(gStep>=song.steps.length-1){gMsg='整首完成！按 ◀ 回到開頭再練一次';gBad=false;renderGuide();buzz(30);return}goStep(gStep+1);buzz(10)}else renderGuide();return}const st=song.steps[gStep];
+ if(curName()!==st.c){const d=KEYS[key].indexOf(st.c);gMsg=`先換到 ${st.c}${d>=0?'（搖桿'+DIRN[d]+'）':''}`;gBad=true;renderGuide();return}
+ const p=stepPat(st),t=p[gPi];let hit=false;
+ if(t==='↓'||t==='↑')hit=type==='strum';else hit=type==='s'&&v===tokIdx(t);
+ if(!hit)return;gMsg='';gPi++;
+ if(gPi>=p.length){if(gStep>=song.steps.length-1){gPi=0;gMsg='整首完成！按 ◀ 回到開頭再練一次';gBad=false;renderGuide();buzz(30);return}goStep(gStep+1);buzz(15)}else renderGuide()}
+function stopDemo(){if(demoT){clearInterval(demoT);clearTimeout(demoT);demoT=null;if(!autoChord)forced=null;render_ui()}}
+function startDemo(){initAudio();if(song.tab){if(gStep>=song.steps.length-1)gStep=0;gMsg='';demoT=setTimeout(tabTick,30);renderGuide();return}if(gStep>=song.steps.length-1&&gPi===0)gStep=0;gPi=0;demoT=setInterval(demoTick,60000/bpm/2);applyTarget();render_ui()}
+function demoTick(){const st=song.steps[gStep],p=stepPat(st),t=p[gPi];applyTarget();
+ if(t==='↓'||t==='↑')strum(t==='↓');else pluck(tokIdx(t),.8);gPi++;
+ if(gPi>=p.length){if(p.length===1&&(t==='↓'||t==='↑')){/* one strum: hold a beat */}if(gStep>=song.steps.length-1){stopDemo();gPi=0;gMsg='示範結束，換你彈彈看';gBad=false;renderGuide();return}gStep++;gPi=0;applyTarget();render_ui()}else renderGuide()}
+$('#gPrev').addEventListener('click',()=>{stopDemo();goStep(gStep-1)});
+$('#gNext').addEventListener('click',()=>{stopDemo();goStep(gStep+1)});
+$('#gDemo').addEventListener('click',()=>demoT?stopDemo():startDemo());
+$('#gClose').addEventListener('click',()=>{const t=$('#scText').value;clearSong();$('#scText').value=t;buzz(8)});
+$('#gAuto').addEventListener('click',()=>{autoChord=!autoChord;if(autoChord)applyTarget();else forced=null;render_ui()});
+$('#scoreBtn').addEventListener('click',()=>{$('#scErr').textContent='';if(!$('#scText').value){try{$('#scText').value=localStorage.getItem('pg-song')||''}catch(e){}}$('#scoreSheet').hidden=false});
+$('#scx').addEventListener('click',()=>$('#scoreSheet').hidden=true);
+$('#scoreSheet').addEventListener('click',e=>{if(e.target.id==='scoreSheet')$('#scoreSheet').hidden=true});
+$('#songs').innerHTML='<span>示範歌曲（點一下直接開始）</span>'+SONGS.map((x,i)=>`<button data-song="${i}">${x[0]}</button>`).join('');
+$('#songs').addEventListener('click',e=>{const b=e.target.closest('[data-song]');if(!b)return;initAudio();const t=SONGS[b.dataset.song][1];$('#scText').value=t;try{loadSong(t);$('#scoreSheet').hidden=true}catch(err){$('#scErr').textContent=err.message}});
+$('#scClear').addEventListener('click',()=>{$('#scText').value='';clearSong()});
+$('#scFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#scText').value=r.result};r.readAsText(f);e.target.value=''});
+$('#scBpm').addEventListener('input',e=>{bpm=+e.target.value;$('#scBpmO').textContent=bpm;if(demoT&&!(song&&song.tab)){clearInterval(demoT);demoT=setInterval(demoTick,60000/bpm/2)}});
+$('#scLoad').addEventListener('click',()=>{initAudio();try{loadSong($('#scText').value);$('#scoreSheet').hidden=true}catch(err){$('#scErr').textContent=err.message}});
+/* guitar skins */
+const SKINS=[['dark','預設暗色'],['rose','玫瑰木指板'],['maple','楓木指板'],['ebony','黑檀電吉他'],['sunburst','日落漸層'],['neon','霓虹搖滾'],['pastel','粉彩夢幻']];
+let skin='dark';try{skin=localStorage.getItem('pg-skin')||'dark'}catch(e){}
+function setSkin(id){skin=SKINS.some(x=>x[0]===id)?id:'dark';document.body.dataset.skin=skin;try{localStorage.setItem('pg-skin',skin)}catch(e){}
+ $('#skins').innerHTML=SKINS.map(([k,n])=>`<button class="skin${k===skin?' on':''}" data-sk="${k}" aria-pressed="${k===skin}"><span class="sk-prev" data-skin="${k}"></span>${n}</button>`).join('')}
+$('#skins').addEventListener('click',e=>{const b=e.target.closest('[data-sk]');if(b){setSkin(b.dataset.sk);buzz(8)}});
+$('#skinBtn').addEventListener('click',()=>$('#skinSheet').hidden=false);
+$('#skx').addEventListener('click',()=>$('#skinSheet').hidden=true);
+$('#skinSheet').addEventListener('click',e=>{if(e.target.id==='skinSheet')$('#skinSheet').hidden=true});
+setSkin(skin);
+setTone(0);render_ui();
+try{const sv=localStorage.getItem('pg-song');if(sv)loadSong(sv)}catch(e){}
+}
+</script>
+</body>
+</html>

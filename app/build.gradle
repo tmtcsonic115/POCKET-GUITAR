@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace 'com.pocketstrum.app'
+    compileSdk 36
+
+    signingConfigs {
+        release {
+            storeFile file('pocketguitar.jks')
+            storePassword 'pocketguitar2026'
+            keyAlias 'pocketguitar'
+            keyPassword 'pocketguitar2026'
+        }
+    }
+
+    defaultConfig {
+        applicationId "com.pocketstrum.app"
+        minSdk 26
+        targetSdk 36
+        versionCode runNo
+        versionName "1.0." + runNo
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
